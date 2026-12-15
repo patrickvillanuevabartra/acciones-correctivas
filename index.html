@@ -274,6 +274,7 @@ footer{color:var(--muted);font-size:13.5px;text-align:center;padding:30px 16px}
 .acc-box{white-space:pre-wrap;background:var(--note-bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:15.5px;line-height:1.6}
 /* secciones por rol */
 .own{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;margin-left:6px;vertical-align:middle;letter-spacing:0;text-transform:none}
+.resp-box{background:#f3faf6;border:1px solid #cfe6d9;border-left:5px solid #0b6e47;border-radius:12px;padding:12px 16px;margin:4px 0 14px;font-size:17px;color:#1f3b2e}.resp-t{font-weight:700;color:#0b6e47;margin-bottom:6px}.resp-g+.resp-g{margin-top:8px;padding-top:8px;border-top:1px dashed #cfe6d9}.resp-a{font-weight:600}.resp-box ul{margin:4px 0 0;padding-left:22px}.resp-box li{margin:2px 0}.resp-box li span{color:#4a5e54}.resp-box summary{cursor:pointer;color:#0b6e47;font-weight:600;margin-top:4px}.resp-no{color:#8a5200}
 .own-C{background:#e8eefc;color:#2459c9}.own-R{background:#e7f5ee;color:#0b6e47}.own-V{background:#fdf1df;color:#8a5200}
 fieldset.sec.ro{background:var(--bg);opacity:.92}
 fieldset.sec.ro input,fieldset.sec.ro select,fieldset.sec.ro textarea{background:var(--note-bg);color:var(--slate);cursor:not-allowed}
@@ -650,7 +651,7 @@ async function cargar(){
     try{j=await post({action:"list"});}
     catch(e){if(!/Acción no reconocida/i.test(e.message))throw e;   // servidor aún en la versión anterior
       const r=await fetch(proxy+(proxy.includes("?")?"&":"?")+"action=list&_="+Date.now());j=await r.json();if(!j.ok)throw new Error(j.error||"Respuesta no válida");}
-    RECS=j.records.map(norm).filter(r=>r.v.codigo||desc(r));MODO="vivo";
+    RECS=j.records.map(norm).filter(r=>r.v.codigo||desc(r));RESP=Array.isArray(j.responsables)?j.responsables:RESP;MODO="vivo";
     const h=new Date();
     $("#conn").className="conn on";$("#conn").innerHTML=`<i></i><span>Conectado a QuintaDB · datos leídos a las ${two(h.getHours())}:${two(h.getMinutes())}</span>`;
     avisoPermisos();$("#foot").textContent="Datos en tiempo real.";
@@ -825,7 +826,7 @@ function verDetalle(id){
   const kv=pairs=>`<div class="kv">${pairs.filter(p=>p[1]).map(p=>`<div><span>${p[0]}</span>${esc(p[1])}</div>`).join("")}</div>`;
   $("#mh").innerHTML=`<div><span class="tag ${t}">${t==="AC"?"Acción correctiva":"Oportunidad de mejora"}</span><h2 class="mono">${esc(v.codigo)}</h2><div class="meta">${esc(procCorto(v.proceso))}${v.clasif?" · "+esc(v.clasif):""}</div>
     <div class="steps">${lbl.map((l,i)=>`<div class="${i<stage?"done":i===stage?"cur":""}">${l}</div>`).join("")}</div></div><button class="x" data-close aria-label="Cerrar">×</button>`;
-  $("#mb").innerHTML=procDetalle(v.proceso)+(v.provext?`<div class="procdet"><span>Proveedor(es) externo(s) involucrado(s) · FI-GCA-MT-006</span><div><b>${rutasTxt(v.provext).map(esc).join(" · ")}</b></div></div>`:"")+kv([["Fuente",v.fuente],["Requisito de la norma",v.requisito],["Fecha de registro",fmt(v.fecha)],["Tipo de causa",v.familia],["Detectado por",v.generado],["Aceptado por",v.aceptado]])+
+  $("#mb").innerHTML=procDetalle(v.proceso)+(RESP.length&&v.proceso?respHTML(v.proceso,v.provext,"👤 Responsable(s) del proceso"):"")+(v.provext?`<div class="procdet"><span>Proveedor(es) externo(s) involucrado(s) · FI-GCA-MT-006</span><div><b>${rutasTxt(v.provext).map(esc).join(" · ")}</b></div></div>`:"")+kv([["Fuente",v.fuente],["Requisito de la norma",v.requisito],["Fecha de registro",fmt(v.fecha)],["Tipo de causa",v.familia],["Detectado por",v.generado],["Aceptado por",v.aceptado]])+
     (t==="AC"?blk("Qué se encontró (no conformidad)",v.descNC)+blk("Corrección inmediata",v.correccion)+pqDetalle(v.analisis,v.metodo)+blk("Causa raíz determinada",v.causa)
              :blk("Qué se busca mejorar",v.descOM)+blk("Situación que la sustenta",v.situacionV))+
     `<h3>Plan de acción</h3>`+(d.acts.length?`<table><thead><tr><th>N.°</th><th>Actividad</th><th>Responsable</th><th>Fecha programada</th><th>Fecha realizada</th><th>Estado</th></tr></thead><tbody>
@@ -930,7 +931,7 @@ function editar(id){
   if(!d)v.codigo=sigCodigo(v.tipo);
   EDIT={id:d?d.id:null,orig:d?d.acts.map(a=>a.id):[]};
   $("#eh").innerHTML=`<div><h2>${d?"Editar "+esc(v.codigo):"Nuevo expediente"}</h2><div class="meta">Los campos con <span class="late">*</span> son obligatorios. Los cambios se guardan directamente en QuintaDB.</div></div><button type="button" class="x" id="eX" aria-label="Cerrar">×</button>`;
-  $("#eb").innerHTML='<div class="urpbox" id="urpEdit" style="margin:0 0 14px"></div>'+SECS.map(s=>`<fieldset class="sec${secEditable(s,d)?"":" ro"}" data-only="${s.only||""}" data-n="${s.n}"><legend>${s.t} <span class="own own-${s.o}">${OWN[s.o]}</span></legend>${secEditable(s,d)?"":`<div class="ro-note">🔒 Solo lectura para usted: esta sección la completa ${OWN_TXT[s.o]}.</div>`}<div class="si">${s.i}</div>${s.acts?`<div class="ia-acc plan-ia"><button type="button" class="btn ia-btn" id="planIaBtn">🦜 Urpito, propón la corrección y las actividades</button><span class="pq-iah">A partir del hallazgo y la causa raíz, Urpito sugiere qué hacer de inmediato (sección 3) y qué actividades poner en el plan. Usted elige cuáles usar.</span></div><div id="planIaBox"></div><div id="acts">${(d?d.acts:[{}]).map(actHTML).join("")}</div><button type="button" class="btn" id="addAct">＋ Añadir actividad</button>`:`<div class="fg">${s.f.map(fd=>campo(fd,v)).join("")}</div>`}</fieldset>`).join("");
+  $("#eb").innerHTML='<div class="urpbox" id="urpEdit" style="margin:0 0 14px"></div>'+SECS.map(s=>`<fieldset class="sec${secEditable(s,d)?"":" ro"}" data-only="${s.only||""}" data-n="${s.n}"><legend>${s.t} <span class="own own-${s.o}">${OWN[s.o]}</span></legend>${s.o==="R"?'<div class="resp-slot"></div>':""}${secEditable(s,d)?"":`<div class="ro-note">🔒 Solo lectura para usted: esta sección la completa ${OWN_TXT[s.o]}.</div>`}<div class="si">${s.i}</div>${s.acts?`<div class="ia-acc plan-ia"><button type="button" class="btn ia-btn" id="planIaBtn">🦜 Urpito, propón la corrección y las actividades</button><span class="pq-iah">A partir del hallazgo y la causa raíz, Urpito sugiere qué hacer de inmediato (sección 3) y qué actividades poner en el plan. Usted elige cuáles usar.</span></div><div id="planIaBox"></div><div id="acts">${(d?d.acts:[{}]).map(actHTML).join("")}</div><button type="button" class="btn" id="addAct">＋ Añadir actividad</button>`:`<div class="fg">${s.f.map(fd=>campo(fd,v)).join("")}</div>`}</fieldset>`).join("");
   const tipoSel=$("#e_tipo");
   const aplicarTipo=()=>{const t=tipoSel.value==="Oportunidad de mejora"?"OM":"AC";
     document.querySelectorAll("#eb [data-only]").forEach(el=>{const o=el.dataset.only;const show=!o||o===t;el.style.display=show?"":"none";
@@ -947,6 +948,7 @@ function editar(id){
   $("#eX").onclick=$("#eCancel").onclick=()=>$("#dEdit").close();
   {const f8=document.querySelector('#eb fieldset[data-n="8"]');if(f8)f8.insertAdjacentHTML("beforeend",'<div id="cierreBox"></div>');cierreRefrescar();
    $("#eb").addEventListener("input",cierreRefrescar);$("#eb").addEventListener("change",cierreRefrescar);}
+  respRefrescar();$("#eb").addEventListener("change",respRefrescar);
   bloquearSecciones();if($("#iaBtn"))$("#iaBtn").onclick=iaCriterio;if($("#planIaBtn"))$("#planIaBtn").onclick=planIa;
   urpGuias();
   $("#dEdit").showModal();
@@ -1037,6 +1039,22 @@ async function cargarInventario(){try{const r=await fetch(proxy+(proxy.includes(
 
 
 /* ═══════════ secciones por rol (FI-GCA-FR-007) ═══════════ */
+/* Responsables del proceso: usuarios activos del aplicativo cuyos procesos coinciden con los del expediente */
+let RESP=[];
+function respGrupos(proc,prov){const out=[];
+  rutasTxt(proc).forEach(x=>{const r=rutaDeTexto(x);const lab=r?segsDe(r).slice(-1)[0]:x;
+    const c=(lab.match(/^[EMS]\d{2}(?:\.\d{2})*/)||[])[0]||codigosDe(x).slice(-1)[0];
+    const gente=c?RESP.filter(u=>codigosDe(u.procesos).some(k=>k===c||c.startsWith(k+".")||k.startsWith(c+"."))):[];
+    out.push({area:lab,gente});});
+  if(String(prov||"").trim())out.push({area:"Proveedor externo: "+rutasTxt(prov).join(" · "),gente:RESP.filter(u=>u.coordExt),prov:true});
+  return out;}
+function respHTML(proc,prov,tit){const G=respGrupos(proc,prov);tit=tit||"👤 ¿A quién le corresponde esta sección?";
+  if(!G.length)return '<div class="resp-box"><div class="resp-t">👤 ¿A quién le corresponde esta sección?</div><div class="resp-no">Marque primero el proceso en la sección 1. Aquí aparecerá el área y el nombre del responsable.</div></div>';
+  const per=u=>`<li><b>${esc(u.nombre)}</b>${u.cargo?`<span> — ${esc(u.cargo)}</span>`:""}</li>`;
+  return `<div class="resp-box"><div class="resp-t">${tit}</div>${G.map(g=>`<div class="resp-g"><div class="resp-a">${g.prov?"🤝 ":"📂 "}${esc(g.area)}</div>${g.gente.length?`<ul>${g.gente.slice(0,3).map(per).join("")}</ul>${g.gente.length>3?`<details><summary>Ver ${g.gente.length-3} persona${g.gente.length-3>1?"s":""} más con acceso a este proceso</summary><ul>${g.gente.slice(3).map(per).join("")}</ul></details>`:""}`:`<div class="resp-no">${g.prov?"Aún no hay un coordinador de proveedores externos activo en el aplicativo. Mientras tanto lo coordina el Comité SGOE.":"Aún no hay un responsable de este proceso registrado en el aplicativo. Mientras tanto lo completa el Comité SGOE."}</div>`}</div>`).join("")}</div>`;}
+function respRefrescar(){const sl=document.querySelectorAll("#eb .resp-slot");if(!sl.length)return;procSync();provSync();
+  const h=respHTML(($("#e_proceso")||{}).value||"",($("#e_provext")||{}).value||"");sl.forEach(s=>s.innerHTML=h);}
+
 const OWN={C:"Comité SGOE",R:"Responsable del proceso",V:"Comité SGOE (verificación)"};
 const OWN_TXT={C:"el Comité SGOE",R:"el responsable del proceso",V:"el Comité SGOE (verificación)"};
 function esResp(d){if(!SES||esAdmin())return !!SES;if(!d)return false;if(SES.coordExt&&String(d.v.provext||"").trim())return true;if(porAnio(d))return true;const m=codigosDe(SES.procesos),e=codigosDe(d.v.proceso);return m.some(x=>e.some(y=>y===x||y.startsWith(x+".")));}
