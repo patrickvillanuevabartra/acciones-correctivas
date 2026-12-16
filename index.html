@@ -275,6 +275,14 @@ footer{color:var(--muted);font-size:13.5px;text-align:center;padding:30px 16px}
 /* secciones por rol */
 .own{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;margin-left:6px;vertical-align:middle;letter-spacing:0;text-transform:none}
 .resp-box{background:#f3faf6;border:1px solid #cfe6d9;border-left:5px solid #0b6e47;border-radius:12px;padding:12px 16px;margin:4px 0 14px;font-size:17px;color:#1f3b2e}.resp-t{font-weight:700;color:#0b6e47;margin-bottom:6px}.resp-g+.resp-g{margin-top:8px;padding-top:8px;border-top:1px dashed #cfe6d9}.resp-a{font-weight:600}.resp-box ul{margin:4px 0 0;padding-left:22px}.resp-box li{margin:2px 0}.resp-box li span{color:#4a5e54}.resp-box summary{cursor:pointer;color:#0b6e47;font-weight:600;margin-top:4px}.resp-no{color:#8a5200}
+.pq-grupo,.pq-areas{border-radius:12px;padding:12px 16px;margin:0 0 14px;font-size:16.5px;line-height:1.5}
+.pq-grupo{background:#eef6fb;border:1px solid #c9dfee;border-left:5px solid #2b6ea3;color:#1d3446}.pq-grupo .pq-ct{color:#1d5a8a}
+.pq-grupo label{display:block;margin-top:10px;font-weight:600}.pq-grupo label span{font-weight:400;color:#56697a;font-size:15px}
+.pq-grupo input{width:100%;margin-top:4px;font-size:16px;padding:9px 11px;border:1px solid #b9cfe0;border-radius:8px;background:#fff}
+.pq-areas{background:#fff8e6;border:1px solid #f0dba6;border-left:5px solid #c98a00;color:#4a3a10}.pq-areas .pq-ct{color:#8a5d00}.pq-areas ul{margin:4px 0 6px;padding-left:22px}
+.estrella{display:inline-block;font-style:normal;font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;margin-right:6px;vertical-align:1px;white-space:nowrap}
+.e-com{background:#e3f4ea;color:#14703f}.e-dej{background:#fbe6e3;color:#a2321f}.e-man{background:#eef0f2;color:#4b5560}.e-mas{background:#e5eefb;color:#2459c9}.e-men{background:#fdf0df;color:#8a5200}
+.estrella-ley{margin:6px 0 8px}
 .own-C{background:#e8eefc;color:#2459c9}.own-R{background:#e7f5ee;color:#0b6e47}.own-V{background:#fdf1df;color:#8a5200}
 fieldset.sec.ro{background:var(--bg);opacity:.92}
 fieldset.sec.ro input,fieldset.sec.ro select,fieldset.sec.ro textarea{background:var(--note-bg);color:var(--slate);cursor:not-allowed}
@@ -1052,7 +1060,7 @@ function respHTML(proc,prov,tit){const G=respGrupos(proc,prov);tit=tit||"👤 ¿
   if(!G.length)return '<div class="resp-box"><div class="resp-t">👤 ¿A quién le corresponde esta sección?</div><div class="resp-no">Marque primero el proceso en la sección 1. Aquí aparecerá el área y el nombre del responsable.</div></div>';
   const per=u=>`<li><b>${esc(u.nombre)}</b>${u.cargo?`<span> — ${esc(u.cargo)}</span>`:""}</li>`;
   return `<div class="resp-box"><div class="resp-t">${tit}</div>${G.map(g=>`<div class="resp-g"><div class="resp-a">${g.prov?"🤝 ":"📂 "}${esc(g.area)}</div>${g.gente.length?`<ul>${g.gente.slice(0,3).map(per).join("")}</ul>${g.gente.length>3?`<details><summary>Ver ${g.gente.length-3} persona${g.gente.length-3>1?"s":""} más con acceso a este proceso</summary><ul>${g.gente.slice(3).map(per).join("")}</ul></details>`:""}`:`<div class="resp-no">${g.prov?"Aún no hay un coordinador de proveedores externos activo en el aplicativo. Mientras tanto lo coordina el Comité SGOE.":"Aún no hay un responsable de este proceso registrado en el aplicativo. Mientras tanto lo completa el Comité SGOE."}</div>`}</div>`).join("")}</div>`;}
-function respRefrescar(){const sl=document.querySelectorAll("#eb .resp-slot");if(!sl.length)return;procSync();provSync();
+function respRefrescar(){const sl=document.querySelectorAll("#eb .resp-slot");if(!sl.length)return;procSync();provSync();{const pa=$("#pqAreas");if(pa)pa.innerHTML=pqAreasHTML();}
   const h=respHTML(($("#e_proceso")||{}).value||"",($("#e_provext")||{}).value||"");sl.forEach(s=>s.innerHTML=h);}
 
 const OWN={C:"Comité SGOE",R:"Responsable del proceso",V:"Comité SGOE (verificación)"};
@@ -1090,13 +1098,24 @@ async function iaCriterio(){
 let PQ=[];const PQ_MAX=7;
 const pqLimpia=a=>String(a||"").trim().replace(/^porque\s*/i,"").replace(/[.\s]+$/,"");
 function pqDerivar(a){const t=pqLimpia(a);if(!t)return "";return "¿Por qué "+t.charAt(0).toLowerCase()+t.slice(1)+"?";}
-function pqParse(t){const L=String(t||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);const out=[];
+let PQ_PART="";const PQ_PART_RE=/^Participaron en el análisis\s*:\s*/i;
+function pqParse(t){let L=String(t||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);const out=[];
+  PQ_PART="";L=L.filter(l=>{if(PQ_PART_RE.test(l)){PQ_PART=l.replace(PQ_PART_RE,"").trim();return false;}return true;});
   L.forEach(l=>{const m=l.match(/^\s*\d+\s*[.)-]\s*(.*?\?)\s*(.*)$/);if(m)out.push({q:m[1].trim(),a:m[2].trim(),auto:false});
     else if(out.length&&!/^\s*\d+\s*[.)-]/.test(l))out[out.length-1].a+=(out[out.length-1].a?" ":"")+l;
     else out.push({q:l.replace(/^\s*\d+\s*[.)-]\s*/,""),a:"",auto:false});});return out;}
 function pqIniciar(t){PQ=pqParse(t);if(!PQ.length)PQ=[{q:"",a:"",auto:false}];pqPintar();}
 function pqSync(){const el=$("#e_analisis");if(!el)return;
-  el.value=PQ.filter(p=>p.q.trim()||p.a.trim()).map((p,i)=>{let q=p.q.trim();if(q&&!/\?$/.test(q))q+="?";return `${i+1}. ${q} ${p.a.trim()}`.trim();}).join("\n");}
+  el.value=PQ.filter(p=>p.q.trim()||p.a.trim()).map((p,i)=>{let q=p.q.trim();if(q&&!/\?$/.test(q))q+="?";return `${i+1}. ${q} ${p.a.trim()}`.trim();}).join("\n")+(PQ_PART.trim()?"\nParticiparon en el análisis: "+PQ_PART.trim():"");}
+/* Lecciones de la dinámica de los 5 Porqués (Retromat #8): en grupo, uno pregunta y los demás responden; un problema por cadena */
+function pqGrupoHTML(){return `<div class="pq-grupo"><div class="pq-ct">👥 Hágalo en grupo, no solo</div>
+  <div class="pq-gtx">Reúnase con <b>2 o 3 personas que hacen el trabajo</b> todos los días (docente, secretaria, técnico…). <b>Una persona pregunta «¿por qué pasó?»</b> y las demás responden con hechos. Si está solo, <b>Urpito</b> puede hacer de quien pregunta.</div>
+  <label for="pqPart">Participaron en el análisis <span>(nombres y cargos, separados por comas · opcional)</span></label>
+  <input id="pqPart" type="text" value="${esc(PQ_PART)}" placeholder="Ej.: Ing. Ana Pérez (Directora de Escuela), Sra. Rosa Díaz (Secretaria académica)"></div>`;}
+function pqAreasHTML(){const L=rutasTxt(($("#e_proceso")||{}).value||"");if(L.length<2)return "";
+  const nom=L.map(x=>{const r=rutaDeTexto(x);return r?segsDe(r).slice(-1)[0]:x;});
+  return `<div class="pq-areas"><div class="pq-ct">🧭 Este expediente involucra ${L.length} áreas</div><ul>${nom.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>
+   <div class="pq-gtx">Una cadena de porqués explica <b>un solo problema</b>. Si la cadena pasa de un área a otra (por ejemplo, la compra se demoró y por eso el laboratorio no tuvo el equipo), está bien: es una sola historia. Pero si <b>cada área tiene un problema distinto</b>, no las mezcle: pida al Comité SGOE registrar un expediente para cada área.</div></div>`;}
 function pqUrpito(){
   const n=PQ.length,ult=PQ[n-1],lleno=ult&&ult.a.trim();
   let tip;
@@ -1141,7 +1160,7 @@ function pqEjemplos(){const E=[
    <div class="ia-d">Fíjese: ninguna respuesta culpa a una persona, cada una explica la anterior y la última señala algo que se puede corregir.</div></div>`;}
 function pqPintar(){
   const n=PQ.length;
-  $("#pqBox").innerHTML=pqUrpito()+`<div class="pq-chain">`+PQ.map((p,i)=>`
+  $("#pqBox").innerHTML=pqUrpito()+pqGrupoHTML()+`<div id="pqAreas">${pqAreasHTML()}</div><div class="pq-chain">`+PQ.map((p,i)=>`
     <div class="pq-step">
       <div class="pq-num" aria-hidden="true">${i+1}</div>
       <div class="pq-body">
@@ -1170,6 +1189,7 @@ function pqPintar(){
       <button type="button" class="btn" id="pqEjBtn">📘 Ver ejemplos de cómo redactar</button>
     </div><div id="pqEj" hidden>${pqEjemplos()}</div>`;
   bloquearSecciones();
+  {const pp=$("#pqPart");if(pp)pp.oninput=()=>{PQ_PART=pp.value;};}
   document.querySelectorAll("#pqBox [data-pqq]").forEach(t=>t.oninput=()=>{const i=+t.dataset.pqq;PQ[i].q=t.value;PQ[i].auto=false;});
   document.querySelectorAll("#pqBox [data-pqa]").forEach(t=>{t.oninput=()=>{const i=+t.dataset.pqa;PQ[i].a=t.value;
       if(PQ[i].ia){PQ[i].ia=null;const bx=$("#pqia"+i);if(bx)bx.innerHTML="";}const ib=document.querySelector(`[data-pqia="${i}"]`);if(ib)ib.disabled=!t.value.trim();
@@ -1241,6 +1261,13 @@ function pqIaEventos(){
 }
 
 /* ═══════════ Urpito con IA: propone corrección y actividades ═══════════ */
+/* «Estrella de mar» (Retromat #49): qué tipo de cambio propone cada actividad */
+const ESTRELLA={"Comenzar":["e-com","🟢","algo nuevo que hoy no se hace"],"Dejar de hacer":["e-dej","🔴","eliminar una práctica que causa el problema"],
+  "Mantener":["e-man","⚪","seguir haciendo algo que funciona"],"Hacer más":["e-mas","🔵","hacer con más frecuencia o intensidad lo que ya se hace"],"Hacer menos":["e-men","🟠","reducir algo que se hace en exceso"]};
+function estrellaChip(t){const e=ESTRELLA[t];return e?`<em class="estrella ${e[0]}" title="${esc(t)}: ${e[2]}">${e[1]} ${esc(t)}</em> `:"";}
+function estrellaAviso(A){const T=A.map(a=>a.tipo).filter(Boolean);if(!T.length)return "";
+  const nota=`<div class="ia-d estrella-ley">Cada actividad lleva una etiqueta de la <b>«Estrella de mar»</b>: <b>Comenzar</b> (algo nuevo), <b>Dejar de hacer</b>, <b>Mantener</b>, <b>Hacer más</b> o <b>Hacer menos</b>. Sirve para ver de un vistazo si el plan <b>cambia algo</b> o solo repite lo de siempre.</div>`;
+  return nota+(T.some(t=>t==="Comenzar"||t==="Dejar de hacer")?"":`<div class="ia-adv">⚠️ Ninguna actividad es «Comenzar» ni «Dejar de hacer». Hacer más de lo mismo rara vez elimina una causa raíz: piense qué práctica nueva hace falta o cuál hay que dejar.</div>`);}
 async function planIa(){
   const bx=$("#planIaBox");pqSync();
   bx.innerHTML=`<div class="ia-card"><div class="ia-load"><span></span><span></span><span></span></div> Urpito está leyendo el hallazgo y la causa raíz para proponer acciones…<div class="ia-espera">Suele tardar entre 10 y 40 segundos. Puede seguir llenando el formulario mientras tanto.</div></div>`;
@@ -1250,7 +1277,7 @@ async function planIa(){
       <div class="ia-nota">Marque lo que le sirva y pulse el botón. Después puede corregir cualquier texto. <b>Nada se guarda</b> hasta que pulse «Guardar en QuintaDB».</div>
       ${r.correccion?`<div class="ia-op"><div class="ia-c"><b>Corrección inmediata</b> (sección 3): ${esc(r.correccion)}</div><button type="button" class="btn" id="planCorr">Usar en «Corrección realizada»</button></div>`:""}
       ${A.length?`<div class="ia-op"><div class="ia-c"><b>Actividades para eliminar la causa</b> (sección 5)</div>
-        ${A.map((a,k)=>`<label class="plan-ia-act"><input type="checkbox" data-pa="${k}" checked> <span><b>${esc(a.accion)}</b>
+        ${estrellaAviso(A)}${A.map((a,k)=>`<label class="plan-ia-act"><input type="checkbox" data-pa="${k}" checked> <span>${estrellaChip(a.tipo)}<b>${esc(a.accion)}</b>
           <span class="ia-d">Responsable sugerido: ${esc(a.responsable||"—")} · Plazo: ${a.plazoDias?esc(a.plazoDias)+" días":"—"}${a.evidencia?" · Evidencia: "+esc(a.evidencia):""}${a.causa?"<br>Ataca: "+esc(a.causa):""}</span></span></label>`).join("")}
         <button type="button" class="btn pri" id="planAdd">＋ Añadir las marcadas al plan de acción</button></div>`:""}
       ${r.documentos?`<div class="ia-d"><span>📄 Documentos que convendría actualizar:</span> ${esc(r.documentos)}</div>`:""}
